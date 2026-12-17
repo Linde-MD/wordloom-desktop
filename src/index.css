@@ -1,0 +1,6 @@
+:root { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif; color: #202621; background: #f3f4ef; font-synthesis: none; text-rendering: optimizeLegibility; -webkit-font-smoothing: antialiased; --ink: #202621; --muted: #737b73; --line: #dfe2da; --paper: #fbfcf8; --green: #276b52; --coral: #d66b55; --interface-zoom: 1.15; --font-serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, 'Times New Roman', serif; }
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 320px; min-height: 100vh; zoom: var(--interface-zoom); }
+button, input { font: inherit; }
+button { color: inherit; }
+button:focus-visible, input:focus-visible { outline: 2px solid #579176; outline-offset: 2px; }

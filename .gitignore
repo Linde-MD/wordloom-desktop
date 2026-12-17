@@ -1,0 +1,35 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+node_modules
+dist
+dist-ssr
+*.local
+
+# Personal vault data and legacy preview exports
+/.obsidian/
+/word/
+/pic/
+/public/vocabulary-images/
+/public/vocabulary.json
+/src/generated/vocabulary.ts
+*.db
+*.db-*
+/wordloom.json
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?

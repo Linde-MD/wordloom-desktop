@@ -1,0 +1,25 @@
+# Wordloom prerequisites
+# Install these applications/tools before running `npm install`.
+# Windows install commands use winget (run in PowerShell).
+
+# --- Required ---
+
+# Node.js LTS (20.19+, 22.13+, or 24+) - includes npm
+winget install OpenJS.NodeJS.LTS
+
+# Rust toolchain (via rustup)
+winget install Rustlang.Rustup
+
+# Visual Studio Build Tools with "Desktop development with C++" and a Windows SDK
+winget install Microsoft.VisualStudio.2022.BuildTools
+
+# Microsoft WebView2 Runtime (preinstalled on most Windows 10/11 systems)
+winget install Microsoft.EdgeWebView2Runtime
+
+# --- After installing the tools above ---
+
+# JavaScript dependencies (run from the project root)
+npm ci
+
+# Rust dependencies are fetched automatically by Cargo
+# the first time you run: npm run tauri dev
