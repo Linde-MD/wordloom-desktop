@@ -1,6 +1,6 @@
 [package]
 name = "wordloom"
-version = "0.1.0"
+version = "0.1.1"
 description = "Spaced repetition companion for an Obsidian vocabulary vault"
 authors = []
 license = ""
