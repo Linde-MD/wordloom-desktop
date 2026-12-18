@@ -1,8 +1,19 @@
 # Wordloom
 
-Wordloom is a local desktop review companion for English vocabulary notes stored in an Obsidian vault. It turns Markdown notes into a searchable library and schedules practice with the FSRS spaced-repetition algorithm.
+[![Release](https://github.com/Linde-MD/wordloom-desktop/actions/workflows/release.yml/badge.svg)](https://github.com/Linde-MD/wordloom-desktop/actions/workflows/release.yml)
+[![Latest release](https://img.shields.io/github/v/release/Linde-MD/wordloom-desktop)](https://github.com/Linde-MD/wordloom-desktop/releases)
 
-Wordloom does not require a shared vocabulary database or a fixed folder location. Each user connects their own Obsidian vault, keeps their own words and phrases, and builds an independent review history.
+Wordloom is a local desktop companion for reviewing English vocabulary notes stored in an [Obsidian](https://obsidian.md/) vault. It turns your Markdown notes into a searchable library and schedules practice with the [FSRS](https://github.com/open-spaced-repetition/fsrs4anki/wiki/The-Algorithm) spaced-repetition algorithm.
+
+Wordloom does not require a shared vocabulary database or a fixed folder location. Each user connects their own vault, keeps their own words and phrases, and builds an independent review history. Nothing is uploaded anywhere — notes stay in your vault, and review progress stays in a local SQLite database.
+
+## Download and install
+
+Pre-built Windows installers are published on the [Releases](https://github.com/Linde-MD/wordloom-desktop/releases) page:
+
+1. Download the latest installer (`.msi` or NSIS `.exe`) for Windows x64.
+2. Run the installer. Windows SmartScreen may warn because the app is not code-signed — choose **More info > Run anyway** if you trust the source.
+3. On first launch, Wordloom asks you to select the Obsidian vault that contains your `word` directory.
 
 ## Features
 
@@ -12,11 +23,13 @@ Wordloom does not require a shared vocabulary database or a fixed folder locatio
 - Due, learning, and suspended filters
 - Suspend, resume, and reset controls
 - Direct links back to the original notes in Obsidian
-- Automatic library refresh when returning to Wordloom
+- Automatic library refresh when the Wordloom window regains focus
 - Manual refresh and vault settings under the **VS Code** sidebar menu
 - Local SQLite review history in the desktop application
 
-## Personal libraries
+## How it works
+
+### Personal libraries
 
 Every Wordloom installation uses the current user's files and starts with an independent review history. The application does not assume that two users have the same vault name, directory path, vocabulary, or learning progress.
 
@@ -34,7 +47,7 @@ If the selected `word` directory is empty, the Wordloom library is empty. New wo
 
 The vault can be changed later from **VS Code > Vocabulary settings**. Wordloom validates that the selected vault contains a `word` directory before saving it.
 
-## Vocabulary notes
+### Vocabulary notes
 
 Each vocabulary item is one Markdown file inside the configured `word` directory:
 
@@ -73,7 +86,7 @@ Wordloom extracts the definition and examples from these exact second-level head
 
 The other sections remain available in the full Obsidian note even when they are not displayed on a review card.
 
-## Daily workflow
+### Daily workflow
 
 1. Add or edit a Markdown note in the configured vault's `word` directory.
 2. Return to Wordloom.
@@ -147,6 +160,22 @@ npm run dev         # Start the browser development server
 npm run tauri dev   # Start the desktop application in development mode
 npm run tauri build # Build desktop installers
 ```
+
+### Releasing
+
+Releases are built by GitHub Actions. To publish a new version:
+
+1. Bump `version` in [package.json](package.json) and [src-tauri/tauri.conf.json](src-tauri/tauri.conf.json) (keep them in sync).
+2. Commit, then tag and push:
+
+```powershell
+git tag -a v0.2.0 -m "Wordloom 0.2.0"
+git push origin main --tags
+```
+
+3. The [release workflow](.github/workflows/release.yml) builds the Windows x64 installer and drafts a GitHub Release. Review the draft on the [Releases](https://github.com/Linde-MD/wordloom-desktop/releases) page and publish it.
+
+macOS and Linux build targets are prepared in the workflow but commented out — uncomment them in [.github/workflows/release.yml](.github/workflows/release.yml) when needed.
 
 ## Technology
 
