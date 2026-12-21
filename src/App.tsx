@@ -47,6 +47,24 @@ function ObsidianButton({ item, vaultName, size = 18 }: { item: VocabularyItem; 
   return <button className="icon-button" aria-label={`Open ${item.title} in Obsidian`} title="Open in Obsidian" onClick={() => void openInObsidian(item, vaultName)}><ExternalLink size={size} /></button>
 }
 
+function PromptImage({ item }: { item: VocabularyItem }) {
+  const [src, setSrc] = useState<string | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    invoke<string | null>('load_vocabulary_image', { note: item.imageNote })
+      .then((url) => { if (!cancelled) setSrc(url) })
+      .catch((error) => {
+        if (cancelled) return
+        setSrc(null)
+        console.error(`Could not load image for ${item.title}:`, error)
+      })
+    return () => { cancelled = true }
+  }, [item])
+
+  return src ? <img className="prompt-image" src={src} alt={`Visual clue for ${item.title}`} /> : null
+}
+
 function formatDue(date: Date) {
   const now = new Date()
   if (date.getTime() <= now.getTime()) return 'Due now'
@@ -342,7 +360,7 @@ function App() {
                     <span className={`type-label ${activeItem.kind}`}>{activeItem.kind}</span>
                     <ObsidianButton item={activeItem} vaultName={vaultName} />
                   </div>
-                  {!revealed && activeItem.image && <img className="prompt-image" src={activeItem.image} alt={`Visual clue for ${activeItem.title}`} />}
+                  {!revealed && activeItem.imageNote && <PromptImage key={activeItem.id} item={activeItem} />}
                   <div className="prompt-area"><h2>{activeItem.title}</h2>{!revealed && <p>Recall the meaning and use it in a sentence.</p>}</div>
                   {revealed && <div className="answer-area">
                     <section><span>Meaning</span><p>{activeItem.definition || 'Open the full note to review the definition.'}</p></section>

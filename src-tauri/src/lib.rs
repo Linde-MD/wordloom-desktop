@@ -30,7 +30,7 @@ struct VocabularyItem {
     definition: String,
     examples: String,
     #[serde(skip_serializing_if = "Option::is_none")]
-    image: Option<String>,
+    image_note: Option<String>,
     path: String,
 }
 
@@ -266,7 +266,13 @@ fn embedded_image_data_url(note_path: &Path, markdown: &str) -> Option<String> {
         candidates.push(vault_directory.join("pic").join(&embedded_path));
         candidates.push(vault_directory.join("pic").join(file_name));
 
-        if let Some(image) = candidates.iter().find_map(|path| fs::read(path).ok()) {
+        if let Some(image) = candidates.iter().find_map(|path| {
+            let path = path.canonicalize().ok()?;
+            if !path.starts_with(vault_directory) {
+                return None;
+            }
+            fs::read(path).ok()
+        }) {
             return Some(format!("data:{mime_type};base64,{}", BASE64.encode(image)));
         }
     }
@@ -295,7 +301,10 @@ fn parse_vocabulary_note(note_path: &Path, markdown: &str) -> Result<VocabularyI
             700,
         ),
         examples: truncate_chars(extract_section(markdown, &["example sentence"]), 500),
-        image: embedded_image_data_url(note_path, markdown),
+        image_note: note_path
+            .file_name()
+            .filter(|_| !embedded_image_paths(markdown).is_empty())
+            .map(|name| name.to_string_lossy().into_owned()),
         path: relative_path,
     })
 }
@@ -435,8 +444,49 @@ fn check_health(app: tauri::AppHandle) -> HealthReport {
 }
 
 #[tauri::command]
-fn load_vocabulary(app: tauri::AppHandle) -> Result<Vec<VocabularyItem>, String> {
+async fn load_vocabulary(app: tauri::AppHandle) -> Result<Vec<VocabularyItem>, String> {
     let word_path = configured_vault_path(&app)?.join("word");
+    tauri::async_runtime::spawn_blocking(move || read_vocabulary(word_path))
+        .await
+        .map_err(|error| format!("Could not load vocabulary: {error}"))?
+}
+
+#[tauri::command]
+async fn load_vocabulary_image(
+    app: tauri::AppHandle,
+    note: String,
+) -> Result<Option<String>, String> {
+    let vault = configured_vault_path(&app)?;
+    tauri::async_runtime::spawn_blocking(move || read_vocabulary_image(&vault, &note))
+        .await
+        .map_err(|error| format!("Could not load vocabulary image: {error}"))?
+}
+
+fn read_vocabulary_image(vault: &Path, note: &str) -> Result<Option<String>, String> {
+    let name = Path::new(note);
+    if name.file_name() != Some(name.as_os_str())
+        || !name
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("md"))
+    {
+        return Err("Expected a vocabulary note filename.".into());
+    }
+    let vault = vault
+        .canonicalize()
+        .map_err(|error| format!("Could not open vault: {error}"))?;
+    let path = vault.join("word").join(name);
+    let resolved = path
+        .canonicalize()
+        .map_err(|error| format!("Could not open {note}: {error}"))?;
+    if !resolved.starts_with(&vault) {
+        return Err("Vocabulary note is outside the configured vault.".into());
+    }
+    let markdown =
+        fs::read_to_string(&resolved).map_err(|error| format!("Could not read {note}: {error}"))?;
+    Ok(embedded_image_data_url(&path, &markdown))
+}
+
+fn read_vocabulary(word_path: PathBuf) -> Result<Vec<VocabularyItem>, String> {
     let mut note_paths = fs::read_dir(&word_path)
         .map_err(|error| format!("Could not read {}: {error}", word_path.display()))?
         .filter_map(|entry| entry.ok().map(|entry| entry.path()))
@@ -445,7 +495,7 @@ fn load_vocabulary(app: tauri::AppHandle) -> Result<Vec<VocabularyItem>, String>
                 .is_some_and(|extension| extension.eq_ignore_ascii_case("md"))
         })
         .collect::<Vec<_>>();
-    note_paths.sort_by_key(|path| {
+    note_paths.sort_by_cached_key(|path| {
         path.file_name()
             .map(|name| name.to_string_lossy().to_lowercase())
     });
@@ -496,6 +546,7 @@ pub fn run() {
             check_health,
             get_vocabulary_config,
             load_vocabulary,
+            load_vocabulary_image,
             open_vscode_project,
             set_vocabulary_config
         ])
@@ -525,6 +576,16 @@ mod tests {
     use super::*;
 
     #[test]
+    fn rejects_image_requests_for_paths_and_non_notes() {
+        for note in ["../outside.md", "folder/note.md", "photo.png"] {
+            assert_eq!(
+                read_vocabulary_image(Path::new("."), note).unwrap_err(),
+                "Expected a vocabulary note filename."
+            );
+        }
+    }
+
+    #[test]
     fn saves_and_loads_vocabulary_config() {
         let root = env::temp_dir().join(format!("wordloom-config-{}", std::process::id()));
         let vault_path = root.join("vault");
@@ -550,6 +611,7 @@ mod tests {
 
         assert_eq!(item.id, "word/geometry.md");
         assert_eq!(item.title, "geometry");
+        assert!(item.image_note.is_none());
         assert_eq!(item.definition, "Noun: The study of shapes.");
         assert_eq!(item.examples, "We studied geometry today.");
     }
@@ -561,16 +623,25 @@ mod tests {
         let image_path = root.join("pic").join("scroll.png");
         fs::create_dir_all(note_path.parent().unwrap()).unwrap();
         fs::create_dir_all(image_path.parent().unwrap()).unwrap();
-        fs::write(&image_path, [0x89, b'P', b'N', b'G']).unwrap();
-
-        let item = parse_vocabulary_note(
+        fs::write(
             &note_path,
             "# Scroll\n\n![[Hub of English learning]]\n\n![[scroll.png|640]]",
         )
         .unwrap();
 
+        let items = read_vocabulary(root.join("word")).unwrap();
+        assert_eq!(items[0].image_note.as_deref(), Some("scroll.md"));
+        assert_eq!(read_vocabulary_image(&root, "scroll.md").unwrap(), None);
+        fs::write(&image_path, [0x89, b'P', b'N', b'G']).unwrap();
+        let refreshed = read_vocabulary(root.join("word")).unwrap();
         assert_eq!(
-            item.image.as_deref(),
+            serde_json::to_value(items).unwrap(),
+            serde_json::to_value(refreshed).unwrap()
+        );
+        assert_eq!(
+            read_vocabulary_image(&root, "scroll.md")
+                .unwrap()
+                .as_deref(),
             Some("data:image/png;base64,iVBORw==")
         );
         fs::remove_dir_all(root).unwrap();
@@ -591,11 +662,10 @@ mod tests {
         )
         .unwrap();
 
-        let item =
-            parse_vocabulary_note(&note_path, "# Pipeline\n\n![A pipeline](<pipeline.webp>)")
-                .unwrap();
+        fs::write(&note_path, "# Pipeline\n\n![A pipeline](<pipeline.webp>)").unwrap();
 
-        assert_eq!(item.image.as_deref(), Some("data:image/webp;base64,AQID"));
+        let image = read_vocabulary_image(&root, "pipeline.md").unwrap();
+        assert_eq!(image.as_deref(), Some("data:image/webp;base64,AQID"));
         fs::remove_dir_all(root).unwrap();
     }
 

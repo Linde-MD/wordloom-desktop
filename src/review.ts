@@ -14,7 +14,7 @@ export type VocabularyItem = {
   kind: 'word' | 'phrase'
   definition: string
   examples: string
-  image?: string
+  imageNote?: string
   path: string
 }
 

@@ -24,6 +24,7 @@ Pre-built Windows installers are published on the [Releases](https://github.com/
 - Suspend, resume, and reset controls
 - Direct links back to the original notes in Obsidian
 - Automatic library refresh when the Wordloom window regains focus
+- Visual clues load from the vault when their review card appears, not during library refresh.
 - Manual refresh and vault settings under the **VS Code** sidebar menu
 - Local SQLite review history in the desktop application
 
