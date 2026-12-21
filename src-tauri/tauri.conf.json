@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "Wordloom",
-  "version": "0.1.2",
+  "version": "1.0.0",
   "identifier": "com.wordloom.app",
   "build": {
     "frontendDist": "../dist",

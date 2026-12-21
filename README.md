@@ -116,6 +116,8 @@ The path is selected separately on each PC. Users should normally change it thro
 
 Review progress is stored locally in the application's SQLite database. Vocabulary notes remain in the user's Obsidian vault. Wordloom does not upload the vault, vocabulary, or review history to a remote service.
 
+Ratings, suspension changes, and resets are confirmed only after saving. Wait for **Saving review progress...** to disappear before closing Wordloom. If saving fails, an error appears and the review does not advance; retry before closing. If loading fails, review changes are blocked to protect existing progress.
+
 ## Development
 
 ### Requirements

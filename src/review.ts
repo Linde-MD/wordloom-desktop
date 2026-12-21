@@ -84,7 +84,7 @@ export async function loadPersistentReviewStore(): Promise<ReviewStore> {
   )
   if (rows.length > 0) {
     const databaseStore = parseReviewStore(rows[0].payload)
-    if (!databaseStore) return localStore
+    if (!databaseStore) throw new Error('The saved review database is invalid. Review progress has not been overwritten.')
     localStorage.setItem(STORAGE_KEY, rows[0].payload)
     return databaseStore
   }
@@ -94,8 +94,10 @@ export async function loadPersistentReviewStore(): Promise<ReviewStore> {
 }
 
 export async function savePersistentReviewStore(store: ReviewStore) {
-  saveReviewStore(store)
-  if (!isTauri()) return
+  if (!isTauri()) {
+    saveReviewStore(store)
+    return
+  }
 
   const database = await Database.load(DATABASE_URL)
   await database.execute(
@@ -103,6 +105,7 @@ export async function savePersistentReviewStore(store: ReviewStore) {
      ON CONFLICT(id) DO UPDATE SET payload = excluded.payload, updated_at = excluded.updated_at`,
     [JSON.stringify(store), new Date().toISOString()],
   )
+  saveReviewStore(store)
 }
 
 export function getCard(store: ReviewStore, id: string): Card {

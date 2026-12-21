@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   BookOpenText, Check, ChevronDown, ChevronRight, Clock3, Code2, ExternalLink, Library,
   Minus, MoreHorizontal, Pause, Play, Plus, RefreshCcw, Search, Settings, Sparkles, X,
@@ -102,6 +102,9 @@ function App() {
   const [settingsError, setSettingsError] = useState('')
   const [healthIssues, setHealthIssues] = useState<string[]>([])
   const [persistenceReady, setPersistenceReady] = useState(false)
+  const [persistenceError, setPersistenceError] = useState('')
+  const [persistenceSaving, setPersistenceSaving] = useState(false)
+  const savingReview = useRef(false)
   const [interfaceZoom, setInterfaceZoom] = useState(() => {
     const stored = Number(localStorage.getItem(ZOOM_STORAGE_KEY))
     return Number.isFinite(stored) && stored > 0 ? clampZoom(stored) : 1.15
@@ -110,11 +113,13 @@ function App() {
   useEffect(() => {
     let cancelled = false
     loadPersistentReviewStore()
-      .catch(() => loadReviewStore())
       .then((persistedStore) => {
         if (cancelled) return
         setStore(persistedStore)
         setPersistenceReady(true)
+      })
+      .catch((error) => {
+        if (!cancelled) setPersistenceError(`Could not load review progress: ${String(error)}. Restart Wordloom to retry.`)
       })
     return () => { cancelled = true }
   }, [])
@@ -171,10 +176,6 @@ function App() {
       window.removeEventListener('focus', handleFocus)
     }
   }, [libraryRefreshRequest, vocabularyConfig])
-
-  useEffect(() => {
-    if (persistenceReady) void savePersistentReviewStore(store).catch(() => undefined)
-  }, [persistenceReady, store])
 
   useEffect(() => {
     document.documentElement.style.setProperty('--interface-zoom', String(interfaceZoom))
@@ -245,23 +246,41 @@ function App() {
     setRevealed(false)
   }
 
-  function rateActive(rating: Grade) {
+  async function persistStore(next: ReviewStore): Promise<boolean> {
+    if (!persistenceReady || savingReview.current) return false
+    savingReview.current = true
+    setPersistenceSaving(true)
+    setPersistenceError('')
+    try {
+      await savePersistentReviewStore(next)
+      setStore(next)
+      return true
+    } catch (error) {
+      setPersistenceError(`Could not save review progress: ${String(error)}. Your change was not confirmed; please try again before closing Wordloom.`)
+      return false
+    } finally {
+      savingReview.current = false
+      setPersistenceSaving(false)
+    }
+  }
+
+  async function rateActive(rating: Grade) {
     if (!persistenceReady || !activeItem) return
-    setStore((current) => reviewCard(current, activeItem.id, rating))
+    if (!await persistStore(reviewCard(store, activeItem.id, rating))) return
     setSessionIds((current) => current.slice(1))
     setRevealed(false)
   }
 
-  function toggleItem(item: VocabularyItem) {
+  async function toggleItem(item: VocabularyItem) {
     if (!persistenceReady) return
-    setStore((current) => toggleSuspended(current, item.id))
+    if (!await persistStore(toggleSuspended(store, item.id))) return
     setSessionIds((current) => current.filter((id) => id !== item.id))
     setMenuId(null)
   }
 
-  function resetItem(item: VocabularyItem) {
+  async function resetItem(item: VocabularyItem) {
     if (!persistenceReady) return
-    setStore((current) => resetCard(current, item.id))
+    if (!await persistStore(resetCard(store, item.id))) return
     setSessionIds((current) => current.includes(item.id) ? current : [...current, item.id])
     setMenuId(null)
   }
@@ -328,6 +347,8 @@ function App() {
       </aside>
 
       <main>
+        {persistenceError && <p className="project-error" role="alert">{persistenceError}</p>}
+        {persistenceSaving && <p role="status">Saving review progress...</p>}
         {healthIssues.length > 0 && (
           <div className="health-banner" role="alert">
             <div>
@@ -369,7 +390,7 @@ function App() {
                 </article>
                 {!revealed ? <button className="reveal-button" onClick={() => setRevealed(true)}>Reveal answer</button> : (
                   <div className="rating-row">{ratings.map((rating) => (
-                    <button key={rating.value} className={`rating rating-${rating.label.toLowerCase()}`} onClick={() => rateActive(rating.value)}>
+                    <button key={rating.value} disabled={persistenceSaving} className={`rating rating-${rating.label.toLowerCase()}`} onClick={() => rateActive(rating.value)}>
                       <span>{rating.label}</span><small>{intervals?.[rating.value] ?? ''}</small>
                     </button>
                   ))}</div>

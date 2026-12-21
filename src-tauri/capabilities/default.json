@@ -9,6 +9,7 @@
     "core:default",
     "dialog:allow-open",
     "sql:default",
+    "sql:allow-execute",
     {
       "identifier": "opener:allow-open-url",
       "allow": [{ "url": "obsidian://*" }]
